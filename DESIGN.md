@@ -28,3 +28,22 @@ flowchart TD
 | `approved` | Boolean or decision (`PENDING` / `APPROVED` / `REJECTED`) set by the HoD |
 | `final_reply` | Summary response returned after routing or approval |
 
+## Tools
+
+| Tool | What it does | Needs approval? |
+| :--- | :--- | :--- |
+| `ingest_marks_sheets` | Parses multi-format Excel/CSV sheets into `raw_marks_uploads` and staging rows | no |
+| `compute_grades` | Calculates totals, averages, and letter grades into `normalized_marks` | no |
+| `flag_at_risk` | Identifies failing/borderline students and populates `at_risk_flags` | no |
+| `lookup_student_record` | Reads synthetic roster and mentor mappings from `students` | no |
+| `send_message` | Sends approved mentor summaries or parent remedial alerts | yes |
+
+## Human approval points
+
+- **Before any external parent or mentor alert (`send_message`):** The HoD must review the `at_risk_flags` list, verify roll numbers/grades against source sheets, and explicitly approve (`hod_approval_gate`). This prevents false alarms, wrong recipients, and premature outreach before remedial plans are set.
+
+## What the agent must never do
+
+- Never send messages or alerts to parents or mentors without explicit HoD approval.
+- Never fabricate, alter, or guess student marks or grades to meet thresholds.
+- Never expose real PII, API keys, `.env` secrets, or unapproved drafts in logs or replies.
