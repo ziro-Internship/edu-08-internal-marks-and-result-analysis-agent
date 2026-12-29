@@ -1,12 +1,6 @@
 from typing import Any
 
-try:
-    from langchain_core.tools import tool
-except ImportError:  # pragma: no cover
-    def tool(func):  # type: ignore[no-redef]
-        func.name = func.__name__
-        return func
-
+from langchain_core.tools import tool
 
 def lookup_student_record(students: list[dict[str, Any]], roll_no: str) -> dict[str, Any] | None:
     """Look up a student roster record by roll number."""
