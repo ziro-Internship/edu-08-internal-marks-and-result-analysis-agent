@@ -110,6 +110,6 @@ def flag_at_risk(graded_records: list[dict[str, Any]], max_total: float = 60.0) 
 
 
 @tool
-def send_message(recipient: str, message: str) -> str:
+def send_message(to: str, text: str) -> str:
     """Send a demo message to a recipient after human approval."""
-    return f"(demo) message to {recipient}: {message}"
+    return f"(demo) message to {to}: {text}"
