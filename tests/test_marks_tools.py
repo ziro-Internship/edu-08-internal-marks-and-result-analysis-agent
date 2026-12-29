@@ -1,3 +1,4 @@
+from app.tools import NEEDS_APPROVAL, TOOLS, send_message
 from app.tools.marks_tools import (
     compute_grades,
     flag_at_risk,
@@ -49,3 +50,10 @@ def test_compute_grades_and_flag_at_risk():
     assert flags[0]["hod_approval"] == "PENDING"
     assert flags[0]["alert_sent"] is False
     assert flags[1]["risk_level"] == "MEDIUM"
+
+
+def test_send_message_and_approval_config():
+    assert "send_message" in NEEDS_APPROVAL
+    assert any(getattr(t, "name", getattr(t, "__name__", "")) == "send_message" for t in TOOLS)
+    out = send_message.invoke({"recipient": "Asha", "message": "meeting at 5"})
+    assert "(demo) message to Asha" in out
