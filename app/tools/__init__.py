@@ -3,14 +3,13 @@ from app.tools.marks_tools import (
     flag_at_risk,
     ingest_marks_sheets,
     lookup_student_record,
+    send_message,
 )
 
-# Preserve starter exports expected by app/graph.py.
-# If your original example_tool.py defines TOOLS or NEEDS_APPROVAL,
-# import them from app.tools.example_tool instead of these defaults.
 NEEDS_APPROVAL: set[str] = {"send_message"}
 
-TOOLS: list[object] = [
+TOOLS = [
+    send_message,
     ingest_marks_sheets,
     compute_grades,
     flag_at_risk,
@@ -20,6 +19,7 @@ TOOLS: list[object] = [
 __all__ = [
     "NEEDS_APPROVAL",
     "TOOLS",
+    "send_message",
     "ingest_marks_sheets",
     "compute_grades",
     "flag_at_risk",
