@@ -121,3 +121,4 @@ def lookup_record(query: str) -> str:
 def send_message(to: str, text: str) -> str:
     """Send a demo message to a recipient after human approval."""
     return f"(demo) message to {to}: {text}"
+
