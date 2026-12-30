@@ -1,11 +1,67 @@
+from typing import Any
+
+from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
+
+from app.graph import build_graph, run
+
+app = FastAPI(title="Internal Marks & Result Analysis Agent")
+
+_GRAPH = build_graph()
+_THREADS: dict[str, dict[str, Any]] = {}
+
+
+class ChatRequest(BaseModel):
+    thread_id: str
+    message: str
+
+
+class ApproveRequest(BaseModel):
+    thread_id: str
+    approve: bool
 
 
 class ChannelWebhookPayload(BaseModel):
     channel: str = "web"
     sender_id: str
     text: str
+
+
+def _latest_ai_reply(state: dict[str, Any]) -> str:
+    messages = state.get("messages", [])
+    ai_messages = [
+        m
+        for m in messages
+        if getattr(m, "type", None) == "ai" or m.__class__.__name__ == "AIMessage"
+    ]
+    if not ai_messages:
+        return ""
+    return str(ai_messages[-1].content)
+
+
+@app.post("/chat")
+def chat(req: ChatRequest) -> dict[str, Any]:
+    out = run(_GRAPH, req.thread_id, req.message)
+    _THREADS[req.thread_id] = out
+    return {
+        "thread_id": req.thread_id,
+        "reply": _latest_ai_reply(out),
+        "pending_action": out.get("pending_action"),
+    }
+
+
+@app.post("/approve")
+def approve(req: ApproveRequest) -> dict[str, Any]:
+    config = {"configurable": {"thread_id": req.thread_id}}
+    _GRAPH.update_state(config, {"approved": req.approve}, as_node="agent")
+    out = _GRAPH.invoke(None, config)
+    _THREADS[req.thread_id] = out
+    return {
+        "thread_id": req.thread_id,
+        "reply": _latest_ai_reply(out),
+        "pending_action": out.get("pending_action"),
+    }
 
 
 @app.get("/channel/health")
@@ -15,14 +71,12 @@ def channel_health() -> dict[str, str]:
 
 
 @app.post("/channel/webhook")
-def channel_webhook(payload: ChannelWebhookPayload) -> dict[str, object]:
+def channel_webhook(payload: ChannelWebhookPayload) -> dict[str, Any]:
     """Normalized channel adapter for web chat, Telegram, or WhatsApp test webhooks."""
     thread_id = f"{payload.channel}:{payload.sender_id}"
-    req = ChatRequest(thread_id=thread_id, message=payload.text)
-    result = chat(req)
+    result = chat(ChatRequest(thread_id=thread_id, message=payload.text))
     return {
         "channel": payload.channel,
-        "thread_id": thread_id,
         **result,
     }
 
