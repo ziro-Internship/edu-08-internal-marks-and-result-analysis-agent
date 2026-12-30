@@ -107,3 +107,17 @@ def flag_at_risk(graded_records: list[dict[str, Any]], max_total: float = 60.0) 
 def send_message(to: str, text: str) -> str:
     """Send a demo message to a recipient after human approval."""
     return f"(demo) message to {to}: {text}"
+
+@tool
+def lookup_record(query: str) -> str:
+    """Look up a student, campus, or city record in the local demo directory."""
+    records = {
+        "chennai": "found Chennai campus record (CSE Dept, 120 students)",
+        "bengaluru": "found Bengaluru campus record (ECE Dept, 95 students)",
+        "hyderabad": "found Hyderabad campus record (IT Dept, 110 students)",
+        "mumbai": "found Mumbai campus record (AI Dept, 80 students)",
+    }
+    key = query.strip().lower()
+    if key in records:
+        return records[key]
+    return f"found record for {query.strip()}"
