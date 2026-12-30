@@ -40,6 +40,12 @@ def _latest_ai_reply(state: dict[str, Any]) -> str:
     return str(ai_messages[-1].content)
 
 
+@app.get("/health")
+def health() -> dict[str, bool]:
+    """Service health check expected by tests/test_api.py."""
+    return {"ok": True}
+
+
 @app.post("/chat")
 def chat(req: ChatRequest) -> dict[str, Any]:
     out = run(_GRAPH, req.thread_id, req.message)
