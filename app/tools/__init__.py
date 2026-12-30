@@ -2,6 +2,7 @@ from app.tools.marks_tools import (
     compute_grades,
     flag_at_risk,
     ingest_marks_sheets,
+    lookup_record,
     lookup_student_record,
     send_message,
 )
@@ -19,6 +20,7 @@ NEEDS_APPROVAL: set[str] = {
 
 TOOLS = [
     send_message,
+    lookup_record,
     ingest_marks_sheets,
     compute_grades,
     flag_at_risk,
@@ -32,6 +34,7 @@ __all__ = [
     "NEEDS_APPROVAL",
     "TOOLS",
     "send_message",
+    "lookup_record",
     "ingest_marks_sheets",
     "compute_grades",
     "flag_at_risk",
