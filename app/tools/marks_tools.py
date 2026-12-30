@@ -2,6 +2,7 @@ from typing import Any
 
 from langchain_core.tools import tool
 
+
 def lookup_student_record(students: list[dict[str, Any]], roll_no: str) -> dict[str, Any] | None:
     """Look up a student roster record by roll number."""
     target = roll_no.strip().upper()
@@ -104,11 +105,6 @@ def flag_at_risk(graded_records: list[dict[str, Any]], max_total: float = 60.0) 
 
 
 @tool
-def send_message(to: str, text: str) -> str:
-    """Send a demo message to a recipient after human approval."""
-    return f"(demo) message to {to}: {text}"
-
-@tool
 def lookup_record(query: str) -> str:
     """Look up a student, campus, or city record in the local demo directory."""
     records = {
@@ -118,6 +114,10 @@ def lookup_record(query: str) -> str:
         "mumbai": "found Mumbai campus record (AI Dept, 80 students)",
     }
     key = query.strip().lower()
-    if key in records:
-        return records[key]
-    return f"found record for {query.strip()}"
+    return records.get(key, f"found record for {query.strip()}")
+
+
+@tool
+def send_message(to: str, text: str) -> str:
+    """Send a demo message to a recipient after human approval."""
+    return f"(demo) message to {to}: {text}"
