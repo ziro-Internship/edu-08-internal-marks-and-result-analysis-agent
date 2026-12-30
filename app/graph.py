@@ -14,22 +14,18 @@ _TOOLS_BY_NAME = {
 
 
 def get_pending_action(state: AgentState) -> dict[str, Any] | None:
-    """Return the current pending human-in-the-loop action, if any."""
     return state.get("pending_action")
 
 
 def requires_approval(tool_name: str) -> bool:
-    """Check whether a tool call requires HoD approval before execution."""
     return tool_name in NEEDS_APPROVAL
 
 
 def build_system_message() -> dict[str, str]:
-    """Build the system instruction message for agent nodes."""
     return {"role": "system", "content": SYSTEM_PROMPT}
 
 
 def _extract_send_request(text: str) -> tuple[str, str] | None:
-    """Parse 'send <recipient>: <message>' for offline/demo approval flows."""
     lower = text.strip()
     if not lower.lower().startswith("send ") or ":" not in lower:
         return None
@@ -54,7 +50,6 @@ def _agent_node(state: AgentState, llm: Any = None) -> dict[str, Any]:
     messages = state.get("messages", [])
     pending = state.get("pending_action")
 
-    # If resuming after approval/rejection, let routing handle execution/cancellation
     if pending and state.get("approved") is not None:
         return {}
 
@@ -62,7 +57,8 @@ def _agent_node(state: AgentState, llm: Any = None) -> dict[str, Any]:
         (m for m in reversed(messages) if isinstance(m, HumanMessage)),
         None,
     )
-    if last_human is not None:
+
+    if not pending and last_human is not None:
         parsed = _extract_send_request(str(last_human.content))
         if parsed is not None:
             recipient, text = parsed
@@ -108,10 +104,47 @@ def _agent_node(state: AgentState, llm: Any = None) -> dict[str, Any]:
                 }
         return {"messages": [response], "pending_action": None}
 
-    return {
-        "messages": [AIMessage(content="Ready to analyze marks sheets.")],
-        "pending_action": None,
-    }
+    if last_human is not None:
+        text = str(last_human.content).strip()
+        lower = text.lower()
+        if any(k in lower for k in ("city", "lookup", "look up", "record", "find ")):
+            query = (
+                lower.replace("lookup", "")
+                .replace("look up", "")
+                .replace("city", "")
+                .strip(" :?")
+                or text
+            )
+            tool_result = _invoke_tool("lookup_record", {"query": query})
+            call_id = "call_lookup_record_1"
+            ai_call = AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "id": call_id,
+                        "name": "lookup_record",
+                        "args": {"query": query},
+                        "type": "tool_call",
+                    }
+                ],
+            )
+            tool_msg = ToolMessage(content=tool_result, tool_call_id=call_id, name="lookup_record")
+            final_msg = AIMessage(content=f"Result: {tool_result}.")
+            return {
+                "messages": [ai_call, tool_msg, final_msg],
+                "pending_action": None,
+            }
+
+        return {
+            "messages": [
+                AIMessage(
+                    content="I can help analyze marks sheets or look up records and cities for you."
+                )
+            ],
+            "pending_action": None,
+        }
+
+    return {"messages": [AIMessage(content="Ready to analyze marks sheets.")], "pending_action": None}
 
 
 def _execute_approved_node(state: AgentState) -> dict[str, Any]:
@@ -174,7 +207,6 @@ def _route_after_agent(state: AgentState) -> str:
 
 
 def build_graph(llm: Any = None, checkpointer: Any = None):
-    """Build and compile the LangGraph agent with human-in-the-loop approval support."""
     builder = StateGraph(AgentState)
     builder.add_node("agent", lambda state: _agent_node(state, llm=llm))
     builder.add_node("execute_approved", _execute_approved_node)
@@ -197,7 +229,6 @@ def build_graph(llm: Any = None, checkpointer: Any = None):
 
 
 def run(graph: Any, thread_id: str, message: str) -> dict[str, Any]:
-    """Invoke the compiled graph for a given thread and user message."""
     config = {"configurable": {"thread_id": thread_id}}
     return graph.invoke({"messages": [HumanMessage(content=message)]}, config)
 
