@@ -15,15 +15,41 @@ _TOOLS_BY_NAME = {
 
 
 def get_pending_action(state: AgentState) -> dict[str, Any] | None:
+    """Return the current pending human-in-the-loop action, if any."""
     return state.get("pending_action")
 
 
 def requires_approval(tool_name: str) -> bool:
+    """Check whether a tool call requires HoD approval before execution."""
     return tool_name in NEEDS_APPROVAL
 
 
 def build_system_message() -> dict[str, str]:
+    """Build the system instruction message for agent nodes."""
     return {"role": "system", "content": SYSTEM_PROMPT}
+
+
+def validate_user_input(message: str) -> tuple[bool, str]:
+    """Guardrail for empty or overly long user prompts."""
+    cleaned = message.strip()
+    if not cleaned:
+        return False, "Input cannot be empty."
+    if len(cleaned) > 4000:
+        return False, "Input exceeds maximum allowed length (4000 chars)."
+    return True, ""
+
+
+def validate_send_args(args: dict[str, Any]) -> tuple[bool, str]:
+    """Guardrail for outbound message arguments before approval/execution."""
+    recipient = str(args.get("to", args.get("recipient", ""))).strip()
+    text = str(args.get("text", args.get("message", ""))).strip()
+    if not recipient:
+        return False, "Missing recipient for send_message."
+    if not text:
+        return False, "Message body cannot be empty."
+    if len(text) > 2000:
+        return False, "Message body exceeds 2000-character guardrail."
+    return True, ""
 
 
 def retrieve_project_docs(query: str, max_snippets: int = 3) -> list[dict[str, str]]:
@@ -78,6 +104,7 @@ def get_thread_memory_summary(graph: Any, thread_id: str) -> dict[str, Any]:
 
 
 def _extract_send_request(text: str) -> tuple[str, str] | None:
+    """Parse 'send <recipient>: <message>' for offline/demo approval flows."""
     lower = text.strip()
     if not lower.lower().startswith("send ") or ":" not in lower:
         return None
@@ -90,6 +117,7 @@ def _extract_send_request(text: str) -> tuple[str, str] | None:
 
 
 def _invoke_tool(tool_name: str, tool_args: dict[str, Any]) -> str:
+    """Invoke a LangChain tool or callable safely."""
     tool_obj = _TOOLS_BY_NAME.get(tool_name)
     if tool_obj is None:
         return f"Error: {tool_name} is not a valid tool."
@@ -102,6 +130,7 @@ def _agent_node(state: AgentState, llm: Any = None) -> dict[str, Any]:
     messages = state.get("messages", [])
     pending = state.get("pending_action")
 
+    # Resume path: leave execution/cancellation to _route_after_agent -> _execute_approved_node
     if pending and state.get("approved") is not None:
         return {}
 
@@ -111,13 +140,30 @@ def _agent_node(state: AgentState, llm: Any = None) -> dict[str, Any]:
     )
 
     if not pending and last_human is not None:
-        parsed = _extract_send_request(str(last_human.content))
+        raw_text = str(last_human.content)
+        ok, reason = validate_user_input(raw_text)
+        if not ok:
+            return {
+                "messages": [AIMessage(content=f"Blocked by guardrail: {reason}")],
+                "pending_action": None,
+                "approved": None,
+            }
+
+        parsed = _extract_send_request(raw_text)
         if parsed is not None:
             recipient, text = parsed
+            args = {"to": recipient, "text": text}
+            valid_args, arg_reason = validate_send_args(args)
+            if not valid_args:
+                return {
+                    "messages": [AIMessage(content=f"Blocked by guardrail: {arg_reason}")],
+                    "pending_action": None,
+                    "approved": None,
+                }
             pending_action = {
                 "id": "call_send_message_1",
                 "name": "send_message",
-                "args": {"to": recipient, "text": text},
+                "args": args,
             }
             ai_msg = AIMessage(
                 content=f"Approval required to send message to {recipient}.",
@@ -144,13 +190,22 @@ def _agent_node(state: AgentState, llm: Any = None) -> dict[str, Any]:
         if tool_calls:
             first_call = tool_calls[0]
             call_name = first_call.get("name", "")
+            call_args = first_call.get("args", {})
             if requires_approval(call_name):
+                if call_name == "send_message":
+                    ok, reason = validate_send_args(call_args)
+                    if not ok:
+                        return {
+                            "messages": [AIMessage(content=f"Blocked by guardrail: {reason}")],
+                            "pending_action": None,
+                            "approved": None,
+                        }
                 return {
                     "messages": [response],
                     "pending_action": {
                         "id": first_call.get("id", "call_1"),
                         "name": call_name,
-                        "args": first_call.get("args", {}),
+                        "args": call_args,
                     },
                     "approved": None,
                 }
@@ -227,8 +282,17 @@ def _execute_approved_node(state: AgentState) -> dict[str, Any]:
     tool_name = pending["name"]
     tool_args = pending.get("args", {})
     call_id = pending.get("id", "call_approved")
-    result_text = _invoke_tool(tool_name, tool_args)
 
+    if tool_name == "send_message":
+        ok, reason = validate_send_args(tool_args)
+        if not ok:
+            return {
+                "messages": [AIMessage(content=f"Blocked by guardrail: {reason}")],
+                "pending_action": None,
+                "approved": None,
+            }
+
+    result_text = _invoke_tool(tool_name, tool_args)
     return {
         "messages": [
             ToolMessage(content=result_text, tool_call_id=call_id),
@@ -272,6 +336,7 @@ def _route_after_agent(state: AgentState) -> str:
 
 
 def build_graph(llm: Any = None, checkpointer: Any = None):
+    """Build and compile the LangGraph agent with human-in-the-loop approval support."""
     builder = StateGraph(AgentState)
     builder.add_node("agent", lambda state: _agent_node(state, llm=llm))
     builder.add_node("execute_approved", _execute_approved_node)
@@ -294,6 +359,13 @@ def build_graph(llm: Any = None, checkpointer: Any = None):
 
 
 def run(graph: Any, thread_id: str, message: str) -> dict[str, Any]:
+    """Invoke the compiled graph for a given thread and user message after input checks."""
+    ok, reason = validate_user_input(message)
+    if not ok:
+        return {
+            "messages": [HumanMessage(content=message), AIMessage(content=f"Blocked by guardrail: {reason}")],
+            "pending_action": None,
+        }
     config = {"configurable": {"thread_id": thread_id}}
     return graph.invoke({"messages": [HumanMessage(content=message)]}, config)
 
@@ -309,4 +381,6 @@ __all__ = [
     "requires_approval",
     "retrieve_project_docs",
     "get_thread_memory_summary",
+    "validate_user_input",
+    "validate_send_args",
 ]
