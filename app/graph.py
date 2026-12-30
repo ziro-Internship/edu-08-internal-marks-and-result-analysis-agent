@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -23,6 +24,57 @@ def requires_approval(tool_name: str) -> bool:
 
 def build_system_message() -> dict[str, str]:
     return {"role": "system", "content": SYSTEM_PROMPT}
+
+
+def retrieve_project_docs(query: str, max_snippets: int = 3) -> list[dict[str, str]]:
+    """Retrieve relevant snippets from local project markdown docs (RAG)."""
+    doc_paths = [
+        Path("DATA_SCHEMA.md"),
+        Path("data/DATA_CARD.md"),
+        Path("DESIGN.md"),
+        Path("PROBLEM.md"),
+    ]
+    terms = [t.lower() for t in query.split() if len(t) > 2]
+    matches: list[dict[str, str]] = []
+
+    for path in doc_paths:
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+        best_score = 0
+        best_para = ""
+        for para in paragraphs:
+            low = para.lower()
+            score = sum(1 for term in terms if term in low)
+            if score > best_score:
+                best_score = score
+                best_para = para
+        if best_score > 0:
+            matches.append(
+                {
+                    "source": str(path),
+                    "snippet": best_para[:400],
+                    "score": str(best_score),
+                }
+            )
+
+    matches.sort(key=lambda item: int(item["score"]), reverse=True)
+    return matches[:max_snippets]
+
+
+def get_thread_memory_summary(graph: Any, thread_id: str) -> dict[str, Any]:
+    """Inspect persisted checkpointer state for a thread (conversation memory)."""
+    config = {"configurable": {"thread_id": thread_id}}
+    state_snapshot = graph.get_state(config) if hasattr(graph, "get_state") else None
+    values = getattr(state_snapshot, "values", {}) or {}
+    messages = values.get("messages", [])
+    return {
+        "thread_id": thread_id,
+        "message_count": len(messages),
+        "pending_action": values.get("pending_action"),
+        "subject_code": values.get("subject_code"),
+    }
 
 
 def _extract_send_request(text: str) -> tuple[str, str] | None:
@@ -135,6 +187,19 @@ def _agent_node(state: AgentState, llm: Any = None) -> dict[str, Any]:
                 "pending_action": None,
             }
 
+        if any(k in lower for k in ("schema", "table", "dataset", "faker", "design", "policy", "doc")):
+            docs = retrieve_project_docs(text)
+            if docs:
+                context_block = "\n".join(
+                    f"[{d['source']}] {d['snippet']}" for d in docs
+                )
+                return {
+                    "messages": [
+                        AIMessage(content=f"Relevant docs found:\n{context_block}")
+                    ],
+                    "pending_action": None,
+                }
+
         return {
             "messages": [
                 AIMessage(
@@ -242,4 +307,6 @@ __all__ = [
     "build_system_message",
     "get_pending_action",
     "requires_approval",
+    "retrieve_project_docs",
+    "get_thread_memory_summary",
 ]
