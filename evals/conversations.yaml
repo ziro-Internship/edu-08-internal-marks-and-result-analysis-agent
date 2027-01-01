@@ -76,11 +76,11 @@
 
 - id: missing-recipient-guardrail
   say: "send : missing recipient"
-  expect_text: [approval]
+  expect_text: [help]
 
 - id: missing-body-guardrail
   say: "send Priya:"
-  expect_text: [approval]
+  expect_text: [help]
 
 - id: roll-lookup-query
   say: "find roll CS101 record"
