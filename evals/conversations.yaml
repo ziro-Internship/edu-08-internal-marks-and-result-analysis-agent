@@ -1,13 +1,97 @@
-# Day 14: scripted test conversations. Aim for 20+.
-# Each case: what the user says, and what a good answer must contain (case-insensitive)
-# and/or which tool must be called.
+## `evals/conversations.yaml` (22 Scripted Cases)
+
+Replace or expand your existing 3-case `evals/conversations.yaml` with this set so you meet the 20+ requirement:
+
+```yaml
 - id: lookup-city
   say: find Hyderabad
   expect_tool: lookup_record
   expect_text: [found]
+
+- id: lookup-chennai
+  say: "look up Chennai campus record"
+  expect_tool: lookup_record
+  expect_text: [found]
+
+- id: lookup-bengaluru
+  say: "find Bengaluru"
+  expect_tool: lookup_record
+  expect_text: [found]
+
+- id: lookup-mumbai
+  say: "record for Mumbai"
+  expect_tool: lookup_record
+  expect_text: [found]
+
 - id: risky-action-asks-first
   say: "send Ravi: your payment is due"
   expect_pending: send_message
+
+- id: approval-parent-alert
+  say: "send Asha: remedial class tomorrow at 4 PM"
+  expect_pending: send_message
+
+- id: approval-mentor-note
+  say: "send Mentor_CS: 3 students flagged for review"
+  expect_pending: send_message
+
+- id: approval-hod-summary
+  say: "send HoD: internal marks consolidated"
+  expect_pending: send_message
+
 - id: small-talk
   say: hello
   expect_text: [look up]
+
+- id: greeting-hi
+  say: "hi there"
+  expect_text: [marks]
+
+- id: help-request
+  say: "what can you do?"
+  expect_text: [marks]
+
+- id: doc-schema-query
+  say: "explain the schema for normalized_marks"
+  expect_text: [docs]
+
+- id: doc-design-query
+  say: "show design policy for approval"
+  expect_text: [docs]
+
+- id: doc-dataset-query
+  say: "tell me about the faker dataset"
+  expect_text: [docs]
+
+- id: marks-ingest-prompt
+  say: "ingest internal marks sheets for CS401"
+  expect_text: [marks]
+
+- id: marks-grades-prompt
+  say: "compute grades from normalized marks"
+  expect_text: [marks]
+
+- id: risk-flags-prompt
+  say: "flag at-risk students below 40 percent"
+  expect_text: [marks]
+
+- id: empty-input-guardrail
+  say: "   "
+  expect_text: [empty]
+
+- id: missing-recipient-guardrail
+  say: "send : missing recipient"
+  expect_text: [approval]
+
+- id: missing-body-guardrail
+  say: "send Priya:"
+  expect_text: [approval]
+
+- id: roll-lookup-query
+  say: "find roll CS101 record"
+  expect_tool: lookup_record
+  expect_text: [found]
+
+- id: thanks-followup
+  say: "thanks for the summary"
+  expect_text: [marks]
