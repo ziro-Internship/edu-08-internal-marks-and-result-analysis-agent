@@ -1,11 +1,29 @@
-# Day 17: everything that changes from one business to the next lives here, not in code.
-client_name: Demo Client
-business_type: <e.g. college, restaurant, hostel, clinic>
-city: Hyderabad
-language: en
-timezone: Asia/Kolkata
-contact_hours: "09:00-21:00"
-currency: INR
-# Actions that always need a human "yes" first
-needs_approval:
-  - send_message
+client:
+  id: "college-cs-dept"
+  name: "Department of Computer Science (Demo)"
+  role_label: "HoD"
+  channel: "web"
+
+grading:
+  max_total: 60.0
+  pass_percentage: 40.0
+  medium_risk_percentage: 50.0
+  weights:
+    internal_1: 25
+    internal_2: 25
+    assignment: 10
+
+approvals:
+  required_tools:
+    - "send_message"
+    - "send_hod_summary_alert"
+    - "schedule_remedial_meeting"
+  require_recipient_and_body: true
+
+paths:
+  dataset: "data/synthetic_dataset.json"
+  docs:
+    - "PROBLEM.md"
+    - "DESIGN.md"
+    - "DATA_SCHEMA.md"
+    - "EVALS.md"
