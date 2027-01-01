@@ -1,8 +1,3 @@
-## `evals/conversations.yaml` (22 Scripted Cases)
-
-Replace or expand your existing 3-case `evals/conversations.yaml` with this set so you meet the 20+ requirement:
-
-```yaml
 - id: lookup-city
   say: find Hyderabad
   expect_tool: lookup_record
