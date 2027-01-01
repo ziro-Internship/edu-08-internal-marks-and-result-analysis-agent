@@ -1,19 +1,19 @@
-# <Agent ID> · <Agent name>
+# Edu-08 · Internal Marks & Result Analysis Agent
 
-> One line: what this agent does and who it helps.
+> One line: consolidates messy internal marks sheets, computes grades and at-risk flags, and holds outbound messages for HoD approval.
 
 Built in the **Ziro.digital 20-Day Agent Internship**.
 
 ## Who uses it
-<Who the users are and the problem they face today. Full detail in PROBLEM.md.>
+Heads of Department (HoDs) and faculty mentors across college departments who currently spend hours manually normalizing inconsistent faculty Excel sheets, computing totals, and catching at-risk students too late for remedial support. Full detail in [PROBLEM.md](PROBLEM.md).
 
 ## What it does
-- <Thing 1>
-- <Thing 2>
-- <Thing 3>
+- Normalizes multi-format internal marks uploads (`ingest_marks_sheets`) and looks up student/campus records (`lookup_record`, `lookup_student_record`)
+- Computes totals, percentages, letter grades (`compute_grades`), and `HIGH`/`MEDIUM` risk flags (`flag_at_risk`) with local doc retrieval (RAG) and `MemorySaver` state
+- Pauses risky actions (`send_message`, `send_hod_summary_alert`, `schedule_remedial_meeting`) for explicit human-in-the-loop HoD approval before execution
 
 ## How it works
-<Short explanation + the graph diagram from DESIGN.md.>
+`app/graph.py` compiles a LangGraph `StateGraph` over `AgentState` with a `MemorySaver` checkpointer, local RAG over project docs, input/argument guardrails, and an approval gate before executing side-effect tools.
 
 ```
 START -> agent -> (tool call?) -> approval -> tools -> agent -> END
@@ -39,7 +39,7 @@ python evals/run_evals.py       # writes evals/report.md
 ```bash
 docker compose up --build
 ```
-Live demo: <link> · Demo video: <link>
+Live demo: `<link>` · Demo video: `<link>`
 
 ## Repo map
 | Path | What | Day |
