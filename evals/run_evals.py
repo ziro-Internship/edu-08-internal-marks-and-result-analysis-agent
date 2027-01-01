@@ -1,9 +1,3 @@
-"""Day 14: run scripted conversations from evals/conversations.yaml and write evals/report.md.
-
-Run:
-    python evals/run_evals.py
-"""
-
 from __future__ import annotations
 
 import argparse
