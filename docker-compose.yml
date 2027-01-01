@@ -1,7 +1,27 @@
 services:
   agent:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: edu-08-marks-agent
     ports:
       - "8000:8000"
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PORT=8000
+      # Optional tracing / LLM vars (override via .env or host env)
+      # - LANGFUSE_HOST=
+      # - LANGFUSE_PUBLIC_KEY=
+      # - LANGFUSE_SECRET_KEY=
+    volumes:
+      # Mount local data/evals only if you want live edits without rebuilds
+      - ./data:/app/data:ro
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
